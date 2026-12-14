@@ -25,3 +25,64 @@ window.REPO_QUIZZES = [
     ]
   }
 ];
+{
+  "id": "0592x79z",
+  "title": "Çevre Eğitimi Ölçme Değerlendirme",
+  "qs": [
+    {
+      "t": "Dünya'da 2022de israf edilen gıda ne kadar?",
+      "o": [
+        "10 milyon ton",
+        "100 milyon ton",
+        "1 milyar ton",
+        "3 milyar ton"
+      ],
+      "c": 2,
+      "s": 10
+    },
+    {
+      "t": "Türkiye'de günde kaç ekmek çöpe gidiyor?",
+      "o": [
+        "4,9 milyon",
+        "12,3 milyon",
+        "7,5 milyon",
+        "2,8 milyon"
+      ],
+      "c": 0,
+      "s": 10
+    },
+    {
+      "t": "Bir tişört üretimi için ne kadar su harcanıyor?",
+      "o": [
+        "2500 litre",
+        "2700 litre",
+        "2600 litre",
+        "2800 litre"
+      ],
+      "c": 1,
+      "s": 10
+    },
+    {
+      "t": "Kullanılmış giysilerin % kaçı geri dönüştürülebiliyor?",
+      "o": [
+        "%1 den fazla",
+        "%7 den fazla",
+        "%3",
+        "%1 den az"
+      ],
+      "c": 3,
+      "s": 10
+    },
+    {
+      "t": "Kompost yapılırken ne kullanılmaz?",
+      "o": [
+        "Yumurta Kabuğu",
+        "Kahve Posası",
+        "Kahverengi karton",
+        "Süt"
+      ],
+      "c": 3,
+      "s": 10
+    }
+  ]
+}
