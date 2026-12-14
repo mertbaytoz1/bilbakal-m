@@ -1,0 +1,31 @@
+{
+  "rules": {
+    "libs": {
+      "$code": {
+        ".read": "auth != null && $code.matches(/^[A-Z0-9]{10}$/)",
+        ".write": "auth != null && $code.matches(/^[A-Z0-9]{10}$/)"
+      }
+    },
+    "games": {
+      "$pin": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('host').val() === auth.uid)",
+        ".validate": "$pin.matches(/^[0-9]{6}$/)",
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 20"
+          }
+        },
+        "answers": {
+          "$i": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists()",
+              ".validate": "newData.child('a').isNumber() && newData.child('at').val() === now"
+            }
+          }
+        }
+      }
+    }
+  }
+}

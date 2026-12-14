@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bilbakalım</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="firebase-config.js"></script>
+<script src="quizzes.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1d3a;--bg2:#172a52;--card:#1e3466;--ink:#fff;--mut:#b7c4e3;--r:#e21b3c;--b:#1368ce;--y:#d89e00;--g:#26890c;--acc:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.big{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 18px;font-weight:800;color:#fff;background:#3b5bb5;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#1a1a1a}button.ghost{background:transparent;box-shadow:none;border:2px solid #4a63a3}button.del{background:#5a2236}
+input,select,textarea{background:#fff;color:#111;border:0;border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:16px clamp(16px,3vw,32px)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut)}.small{font-size:14px}
+[hidden]{display:none!important}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;padding:12px 18px;border-radius:12px;font-weight:800;z-index:9;max-width:90vw;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--bg2);border-bottom:6px solid #0a1530}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:40px}
+.logo{font-size:clamp(44px,8vw,84px);font-weight:700;letter-spacing:-.01em}
+.logo span{color:var(--acc)}
+.tag{font-size:19px;color:var(--mut);margin:14px 0 22px;max-width:34em}
+.shapes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:420px;margin-top:8px}
+.shapes div{aspect-ratio:2.2;border-radius:12px;display:grid;place-items:center;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+.shapes svg{width:38%;height:60%}
+.joinbox{background:#fff;color:#111;border-radius:16px;padding:22px;box-shadow:0 10px 0 rgba(0,0,0,.3)}
+.joinbox h2{font-size:28px;margin-bottom:12px}
+.joinbox input{background:#eef1f7;font-weight:800;text-align:center;font-size:20px;margin-bottom:10px}
+.joinbox button{width:100%;background:#222;font-size:18px}
+.joinbox .note{font-size:13px;color:#555;margin:10px 0 0}
+@media(max-width:780px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="s-home" class="scr">
+  <div class="hero"><div class="wrap">
+    <div>
+      <h1 class="logo">Bil<span>bakalım</span></h1>
+      <p class="tag">Quizini hazırla, ekrana yansıt, herkes telefonundan PIN ile katılsın. En hızlı doğru cevap en çok puanı alır.</p>
+      <div class="shapes" id="heroShapes"></div>
+    </div>
+    <form class="joinbox" id="joinForm" autocomplete="off">
+      <h2>Oyuna katıl</h2>
+      <input id="jPin" inputmode="numeric" maxlength="6" placeholder="Oyun PIN'i" aria-label="Oyun PIN'i">
+      <input id="jName" maxlength="20" placeholder="Takma adın" aria-label="Takma ad">
+      <button type="submit">Katıl</button>
+      <p class="note" id="onlineNote">Çevrimiçi bağlantı kontrol ediliyor…</p>
+    </form>
+  </div></div>
+
+  <style>
+  .qhead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:28px 0 16px}
+  .qhead h2{font-size:34px}
+  .qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;margin-bottom:40px}
+  .lib{margin-top:24px;background:var(--card);border-radius:16px;padding:16px 18px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px dashed #4a63a3}
+  .lib .code{color:var(--acc);font-family:Fredoka;font-size:22px;letter-spacing:.05em}
+  .qc{background:var(--card);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+  .qc .band{height:12px;display:grid;grid-template-columns:repeat(4,1fr)}
+  .qc .in{padding:18px;display:flex;flex-direction:column;gap:12px;flex:1}
+  .qc h3{font-size:24px}
+  .qc .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto}
+  .qc .acts button{padding:0 10px;font-size:15px}
+  </style>
+  <div class="wrap">
+    <div class="lib" id="libBar"></div>
+    <div class="qhead"><h2>Quizlerin</h2><div class="row"><button class="ghost" data-act="import">İçe aktar</button><button class="pri" data-act="new">+ Yeni quiz</button></div><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+    <div class="qgrid" id="qList"></div>
+  </div>
+</section>
+
+<style>
+.ed{max-width:900px;margin:0 auto}
+.edtop{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:16px 0}
+.edq{background:var(--card);border-radius:16px;padding:18px;margin-bottom:16px}
+.edq .h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.edq textarea{min-height:70px;resize:vertical;font-weight:700}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.opt{display:flex;align-items:center;gap:8px;border-radius:10px;padding:6px 8px}
+.opt svg{width:26px;height:26px;flex:none}
+.opt input[type=text]{min-height:40px}
+.opt label{display:flex;align-items:center;gap:4px;color:#fff;font-weight:800;font-size:13px;flex:none;cursor:pointer}
+.opt input[type=radio]{width:22px;height:22px;min-height:0;accent-color:#fff}
+.edq select{width:auto}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="s-edit" class="scr" hidden><div class="wrap ed">
+  <div class="edtop"><button class="ghost" data-act="home">← Geri</button><div class="row"><button class="ghost" data-act="export">JSON indir</button><button data-act="addq">+ Soru ekle</button><button class="pri" data-act="saveq">Kaydet</button></div></div>
+  <input id="edTitle" maxlength="60" placeholder="Quiz başlığı" style="font-size:22px;font-weight:800;margin-bottom:16px">
+  <div id="edQs"></div>
+  <button data-act="addq" style="width:100%;margin-bottom:40px">+ Soru ekle</button>
+</div></section>
+
+<style>
+.game{min-height:100vh;display:flex;flex-direction:column}
+.gbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px clamp(16px,3vw,32px);background:#0a1530;flex-wrap:wrap}
+.gbar b{font-family:Fredoka;font-size:20px}
+.gbody{flex:1;display:flex;flex-direction:column;gap:18px;padding:20px clamp(16px,3vw,32px);max-width:1240px;width:100%;margin:0 auto}
+.qtext{background:#fff;color:#111;border-radius:14px;padding:22px;text-align:center;font-family:Fredoka;font-weight:600;font-size:clamp(22px,3.6vw,40px);line-height:1.15;box-shadow:0 6px 0 rgba(0,0,0,.25);overflow-wrap:anywhere}
+.mid{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.tm{width:96px;height:96px;border-radius:50%;background:#5a2d91;display:grid;place-items:center;font-family:Fredoka;font-size:40px;font-weight:700;flex:none}
+.tm.low{background:var(--r)}
+.cnt{text-align:center;font-family:Fredoka;font-size:36px;font-weight:700}.cnt small{display:block;font-size:15px;font-family:Nunito;color:var(--mut)}
+.tbar{height:10px;background:#0a1530;border-radius:5px;overflow:hidden}.tbar i{display:block;height:100%;background:var(--acc);width:100%;transition:width .1s linear}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;min-height:200px}
+.tile{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:12px;font-weight:800;font-size:clamp(17px,2.2vw,26px);text-align:start;min-height:84px;box-shadow:0 6px 0 rgba(0,0,0,.3);color:#fff;overflow-wrap:anywhere}
+.tile svg{width:clamp(28px,4vw,44px);height:clamp(28px,4vw,44px);flex:none}
+.tile .n{margin-inline-start:auto;font-family:Fredoka;font-size:28px}
+.tile.dim{opacity:.3}.tile.ok{outline:5px solid #fff}
+button.tile{cursor:pointer}
+@media(max-width:600px){.tiles{grid-template-columns:minmax(0,1fr)}.tm{width:72px;height:72px;font-size:30px}}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px}
+.center h2{font-size:clamp(30px,5vw,52px)}
+.pin{background:#fff;color:#111;border-radius:16px;padding:14px 26px;display:inline-flex;gap:16px;align-items:baseline;flex-wrap:wrap;justify-content:center}
+.pin span{font-weight:800}.pin b{font-family:Fredoka;font-size:clamp(44px,9vw,80px);letter-spacing:.06em;line-height:1}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:900px}
+.chip{background:var(--card);padding:8px 16px;border-radius:999px;font-weight:800;font-size:18px}
+.board{width:100%;max-width:760px;display:flex;flex-direction:column;gap:10px}
+.brow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:12px;padding:12px 16px;font-weight:800;font-size:20px;position:relative;overflow:hidden}
+.brow .bar{position:absolute;inset:0 auto 0 0;background:rgba(255,255,255,.08)}
+.brow>*{position:relative}.brow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+.brow .d{font-size:14px;color:var(--acc);margin-inline-start:6px}
+.pod{display:flex;align-items:end;justify-content:center;gap:12px;width:100%;max-width:640px;min-height:300px}
+.pod div{flex:1;border-radius:12px 12px 0 0;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;padding:12px 6px;font-weight:800;overflow-wrap:anywhere;animation:up .8s ease-out both}
+.pod .p1{background:var(--acc);color:#111;height:280px}.pod .p2{background:#b7c4e3;color:#111;height:210px;animation-delay:.2s}.pod .p3{background:#cd7f32;height:160px;animation-delay:.4s}
+.pod em{font-style:normal;font-family:Fredoka;font-size:44px}
+@keyframes up{from{transform:scaleY(0);transform-origin:bottom}to{transform:scaleY(1)}}
+.res{padding:24px;border-radius:16px;font-family:Fredoka;font-size:36px;width:100%;max-width:520px}
+.res.ok{background:var(--g)}.res.no{background:var(--r)}
+.res small{display:block;font-family:Nunito;font-size:18px;margin-top:8px}
+.pbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;min-height:300px}
+.pbtns button{border-radius:14px;display:grid;place-items:center;padding:12px;font-size:18px}
+.pbtns svg{width:56px;height:56px}
+.pl-names{display:flex;flex-direction:column;gap:8px;width:100%;max-width:420px}
+.pl-names .row{flex-wrap:nowrap}
+.lobby{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;width:100%;max-width:1100px}
+.qr{background:#fff;border-radius:16px;padding:14px;width:clamp(220px,32vw,360px)}
+.qr svg{display:block;width:100%;height:auto}
+.lobby .url{font-weight:800;font-size:clamp(16px,2vw,22px);overflow-wrap:anywhere}
+.chip button{min-height:0;padding:0 0 0 8px;background:none;box-shadow:none;color:var(--mut);font-size:16px}
+@media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+</style>
+<section id="s-game" class="scr game" hidden>
+  <div class="gbar"><b id="gTitle">Bilbakalım</b><div class="row" id="gBarR"></div></div>
+  <div class="gbody" id="gBody"></div>
+</section>
+
+<style>
+.credit{position:fixed;right:12px;bottom:10px;z-index:8;background:rgba(10,21,48,.85);color:#fff;font-weight:700;font-size:14px;padding:6px 12px;border-radius:999px;pointer-events:none}
+.gbody{padding-bottom:52px}#s-home{padding-bottom:40px}
+</style>
+<div class="credit">Bu site Mert Baytoz tarafından hazırlanmıştır</div>
+<div id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL=['var(--r)','var(--b)','var(--y)','var(--g)'];
+const SH=[
+ '<svg viewBox="0 0 32 32"><path d="M16 3 30 28H2z" fill="#fff"/></svg>',
+ '<svg viewBox="0 0 32 32"><path d="M16 2 30 16 16 30 2 16z" fill="#fff"/></svg>',
+ '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#fff"/></svg>',
+ '<svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" fill="#fff"/></svg>'];
+const uid=()=>Math.random().toString(36).slice(2,10);
+const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+
+/* ---------- Quizzes ---------- */
+const arr=v=>Array.isArray(v)?v:v&&typeof v==='object'?Object.values(v):[];
+const normQ=q=>({id:String(q.id),title:String(q.title||''),ts:+q.ts||0,qs:arr(q.qs).map(x=>({t:String(x.t||''),o:arr(x.o).map(String),c:+x.c||0,s:+x.s||20}))});
+const REPO=arr(window.REPO_QUIZZES).map(q=>Object.assign(normQ(q),{id:'repo-'+q.id,repo:true}));
+let local=arr(LS('bk.quizzes')).map(normQ).filter(q=>!REPO.some(r=>r.id==='repo-'+q.id));
+let lib=LS('bk.lib')||'',cloud=lib?LS('bk.cloud'):null,libRef=null;
+const mine=()=>(lib&&cloud?Object.values(cloud):local).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
+const allQ=()=>[...mine(),...REPO];
+const saveLocal=()=>LS('bk.quizzes',local);
+function putQuiz(q){
+ q.ts=Date.now();
+ if(lib&&cloud){cloud[q.id]=q;LS('bk.cloud',cloud);db.ref('libs/'+lib+'/quizzes/'+q.id).set(q).catch(fbErr)}
+ else{const i=local.findIndex(x=>x.id===q.id);if(i>=0)local[i]=q;else local.unshift(q);saveLocal()}
+}
+function dropQuiz(id){
+ if(lib&&cloud){delete cloud[id];LS('bk.cloud',cloud);db.ref('libs/'+lib+'/quizzes/'+id).remove().catch(fbErr)}
+ else{local=local.filter(x=>x.id!==id);saveLocal()}
+}
+
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4000)}
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.hidden=s.id!==id);scrollTo(0,0)}
+
+$('#heroShapes').innerHTML=SH.map((s,i)=>`<div style="background:${COL[i]}">${s}</div>`).join('');
+
+function renderHome(){
+ renderLib();$('#qList').innerHTML=allQ().map(q=>`<article class="qc">
+  <div class="band">${COL.map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+  <div class="in"><h3>${esc(q.title)}</h3><div class="mut small">${q.qs.length} soru${q.repo?' · GitHub\'daki quizzes.js':''}</div>
+  <div class="acts">
+   <button class="pri" data-act="host" data-id="${esc(q.id)}">Canlı oyun</button>
+   <button data-act="local" data-id="${esc(q.id)}">Tek cihaz</button>
+   <button class="ghost" data-act="edit" data-id="${esc(q.id)}">Düzenle</button>
+   <button class="ghost" data-act="rm" data-id="${esc(q.id)}">Sil</button>
+  </div></div></article>`).join('')||'<p class="mut">Henüz quiz yok. "Yeni quiz" ile başla.</p>';
+}
+const byId=id=>allQ().find(q=>q.id===id);
+
+function cleanQuiz(x){
+ if(!x||typeof x!=='object'||!Array.isArray(x.qs))return null;
+ const qs=x.qs.map(q=>({t:String(q.t||'').slice(0,200),o:(Array.isArray(q.o)?q.o:[]).map(o=>String(o).slice(0,80)).filter(Boolean).slice(0,4),c:+q.c||0,s:+q.s||20})).filter(q=>q.t&&q.o.length>=2&&q.c<q.o.length);
+ return qs.length?{id:uid(),title:String(x.title||'İçe aktarılan quiz').slice(0,60),qs}:null;
+}
+
+/* ---------- Editor ---------- */
+let E=null;
+function openEditor(q){
+ E=q?structuredClone(q):{id:uid(),title:'',qs:[]};
+ E.qs.forEach(x=>{while(x.o.length<4)x.o.push('')});
+ if(!E.qs.length)E.qs.push(blankQ());
+ $('#edTitle').value=E.title;renderEd();show('s-edit');
+}
+const blankQ=()=>({t:'',o:['','','',''],c:0,s:20});
+function renderEd(){
+ $('#edQs').innerHTML=E.qs.map((q,i)=>`<div class="edq" data-i="${i}">
+  <div class="h"><b class="big" style="font-size:20px">Soru ${i+1}</b>
+   <div class="row"><select data-f="s" aria-label="Süre">${[5,10,15,20,30,45,60,90].map(s=>`<option value="${s}"${q.s==s?' selected':''}>${s} sn</option>`).join('')}</select>
+   <button class="del" data-act="delq" data-i="${i}">Sil</button></div></div>
+  <textarea data-f="t" maxlength="200" placeholder="Sorunu yaz">${esc(q.t)}</textarea>
+  <div class="opts">${q.o.map((o,k)=>`<div class="opt" style="background:${COL[k]}">${SH[k]}
+   <input type="text" data-f="o" data-k="${k}" maxlength="80" value="${esc(o)}" placeholder="Cevap ${k+1}${k>1?' (isteğe bağlı)':''}">
+   <label><input type="radio" name="c${i}" data-f="c" data-k="${k}"${q.c===k?' checked':''}>Doğru</label></div>`).join('')}</div>
+ </div>`).join('');
+}
+$('#edQs').addEventListener('input',e=>{
+ const el=e.target,box=el.closest('.edq');if(!box)return;const q=E.qs[+box.dataset.i],f=el.dataset.f;
+ if(f==='t')q.t=el.value;else if(f==='o')q.o[+el.dataset.k]=el.value;
+});
+$('#edQs').addEventListener('change',e=>{const el=e.target,box=el.closest('.edq');if(!box)return;const q=E.qs[+box.dataset.i];
+ if(el.dataset.f==='c')q.c=+el.dataset.k;if(el.dataset.f==='s')q.s=+el.value});
+function buildEd(){
+ E.title=$('#edTitle').value.trim();
+ if(!E.title){toast('Quize bir başlık ver.');return null}
+ const out=[];
+ for(let i=0;i<E.qs.length;i++){
+  const q=E.qs[i],t=q.t.trim();
+  if(!t){toast(`Soru ${i+1} boş.`);return null}
+  const keep=q.o.map((o,k)=>({o:o.trim(),k})).filter(x=>x.o);
+  if(keep.length<2){toast(`Soru ${i+1} için en az 2 cevap yaz.`);return null}
+  const c=keep.findIndex(x=>x.k===q.c);
+  if(c<0){toast(`Soru ${i+1}: doğru cevap boş bir kutuda.`);return null}
+  out.push({t,o:keep.map(x=>x.o),c,s:q.s});
+ }
+ return {id:E.id,title:E.title,qs:out};
+}
+function saveEd(){
+ const nq=buildEd();if(!nq)return;
+ if(E.repo)nq.id=uid();
+ putQuiz(nq);renderHome();show('s-home');
+ toast(lib?'Quiz kütüphanene kaydedildi. Okulda da görünecek.':'Quiz bu bilgisayara kaydedildi.');
+}
+function exportEd(){
+ const nq=buildEd();if(!nq)return;
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(nq,null,2)],{type:'application/json'}));
+ a.download=(nq.title.replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'quiz')+'.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('#impFile').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const q=cleanQuiz(JSON.parse(await f.text()));if(!q)throw 0;putQuiz(q);renderHome();toast('"'+q.title+'" eklendi.')}
+ catch(err){toast('Bu dosya okunamadı. Bilbakalım\'dan indirilmiş bir .json seç.')}
+});
+
+/* ---------- Shared views ---------- */
+let stopT=null;
+function timer(dl,total,onEnd){
+ if(stopT)stopT();
+ const tick=()=>{const left=Math.max(0,dl()-Date.now());const v=$('#tmv'),b=$('#tbar');
+  if(v){v.textContent=Math.ceil(left/1000);v.parentElement.classList.toggle('low',left<5000)}
+  if(b)b.style.width=(left/total*100)+'%';
+  if(left<=0){stop();onEnd&&onEnd()}};
+ const h=setInterval(tick,100);const stop=()=>{clearInterval(h);stopT=null};stopT=stop;tick();return stop;
+}
+function qView(q,i,n,click){
+ return `<div class="qtext">${esc(q.t)}</div>
+ <div class="mid"><div class="tm"><span id="tmv">${q.s}</span></div>
+  <div class="mut big" style="font-size:22px">Soru ${i+1} / ${n}</div>
+  <div class="cnt"><span id="acnt">0</span><small>cevap</small></div></div>
+ <div class="tbar"><i id="tbar"></i></div>
+ <div class="tiles">${q.o.map((o,k)=>`<${click?'button':'div'} class="tile" ${click?`data-act="pick" data-k="${k}"`:''} style="background:${COL[k]}">${SH[k]}<span>${esc(o)}</span></${click?'button':'div'}>`).join('')}</div>`;
+}
+function revealView(q,counts){
+ return `<div class="qtext">${esc(q.t)}</div>
+ <div class="tiles">${q.o.map((o,k)=>`<div class="tile ${k===q.c?'ok':'dim'}" style="background:${COL[k]}">${SH[k]}<span>${k===q.c?'✓ ':''}${esc(o)}</span><span class="n">${counts[k]||0}</span></div>`).join('')}</div>`;
+}
+function boardView(list,title){
+ const top=list.slice(0,5),mx=Math.max(1,...top.map(p=>p.score));
+ return `<div class="center"><h2>${title}</h2><div class="board">${top.map((p,r)=>`<div class="brow"><i class="bar" style="width:${p.score/mx*100}%"></i><span>${r+1}</span><span class="nm">${esc(p.name)}${p.last&&p.last.pts?`<span class="d">+${p.last.pts}</span>`:''}</span><span>${p.score}</span></div>`).join('')||'<p class="mut">Henüz oyuncu yok.</p>'}</div></div>`;
+}
+function podView(list){
+ const [a,b,c]=list;const blk=(p,cl,r)=>p?`<div class="${cl}"><em>${r}</em><span>${esc(p.name)}</span><span>${p.score}</span></div>`:'<span style="flex:1"></span>';
+ return `<div class="center"><h2>Kazanan: ${esc(a?a.name:'—')}</h2><div class="pod">${blk(b,'p2',2)}${blk(a,'p1',1)}${blk(c,'p3',3)}</div>
+ ${list.length>3?`<div class="board">${list.slice(3,10).map((p,r)=>`<div class="brow"><span>${r+4}</span><span class="nm">${esc(p.name)}</span><span>${p.score}</span></div>`).join('')}</div>`:''}</div>`;
+}
+const pointsFor=(t,s)=>Math.round(1000*(1-Math.min(1,Math.max(0,t)/(s*1000))/2));
+function game(title,right,body){$('#gTitle').textContent=title;$('#gBarR').innerHTML=right;$('#gBody').innerHTML=body;show('s-game')}
+
+/* ---------- Local (one device) ---------- */
+let L=null;
+function localSetup(qz){L={qz,names:L&&L.names||['Oyuncu 1','Oyuncu 2']};drawSetup()}
+function drawSetup(){
+ game(L.qz.title,`<button class="ghost" data-act="quit">Çık</button>`,`<div class="center"><h2>Kimler oynuyor?</h2>
+ <p class="mut">Cihaz sırayla oyunculara verilir. Herkes aynı soruyu kendi sırasında cevaplar.</p>
+ <div class="pl-names">${L.names.map((n,i)=>`<div class="row"><input data-ln="${i}" maxlength="20" value="${esc(n)}" aria-label="Oyuncu ${i+1}">${L.names.length>1?`<button class="del" data-act="lrm" data-i="${i}" aria-label="Kaldır">✕</button>`:''}</div>`).join('')}</div>
+ <div class="row">${L.names.length<12?'<button data-act="ladd">+ Oyuncu</button>':''}<button class="pri" data-act="lstart">Başla</button></div></div>`);
+}
+function lStart(){L.pl=L.names.map(n=>({name:n.trim()||'Oyuncu',score:0,last:null}));L.i=0;localRound()}
+function localRound(){L.turn=0;L.ans=[];localTurn()}
+function localTurn(){
+ if(L.turn>=L.pl.length)return localReveal();
+ game(L.qz.title,`<span class="mut">Soru ${L.i+1}/${L.qz.qs.length}</span><button class="ghost" data-act="quit">Çık</button>`,
+ `<div class="center"><p class="mut big" style="font-size:22px">Sıra sende</p><h2>${esc(L.pl[L.turn].name)}</h2><p class="mut">Diğerleri ekrana bakmasın!</p><button class="pri" style="font-size:22px;padding:0 40px;min-height:64px" data-act="lgo">Hazırım</button></div>`);
+}
+function localQ(){
+ const q=L.qz.qs[L.i];L.t0=Date.now();const dl=L.t0+q.s*1000;
+ game(L.qz.title,`<span class="mut">${esc(L.pl[L.turn].name)}</span>`,qView(q,L.i,L.qz.qs.length,true));
+ $('#acnt').textContent=L.turn;
+ timer(()=>dl,q.s*1000,()=>localAnswer(null));
+}
+function localAnswer(k){
+ if(stopT)stopT();
+ L.ans[L.turn]={a:k,t:Date.now()-L.t0};L.turn++;
+ game(L.qz.title,'',`<div class="center"><h2>${k===null?'Süre doldu!':'Cevabın alındı'}</h2><p class="mut">Cihazı sıradaki oyuncuya ver.</p></div>`);
+ setTimeout(localTurn,1200);
+}
+function localReveal(){
+ const q=L.qz.qs[L.i],counts=[0,0,0,0];
+ L.pl.forEach((p,j)=>{const a=L.ans[j];if(a.a!==null)counts[a.a]++;const ok=a.a===q.c,pts=ok?pointsFor(a.t,q.s):0;p.score+=pts;p.last={ok,pts}});
+ const last=L.i===L.qz.qs.length-1;
+ game(L.qz.title,`<button class="pri" data-act="lboard">${last?'Sonuçlar':'Sıralama'}</button>`,revealView(q,counts)+
+ `<div class="chips">${L.pl.map(p=>`<span class="chip" style="background:${p.last.ok?'var(--g)':'var(--r)'}">${esc(p.name)} ${p.last.ok?'+'+p.last.pts:'✗'}</span>`).join('')}</div>`);
+}
+function localBoard(){
+ const list=[...L.pl].sort((a,b)=>b.score-a.score);
+ if(L.i>=L.qz.qs.length-1)return game(L.qz.title,`<button data-act="local" data-id="${esc(L.qz.id)}">Tekrar oyna</button><button class="ghost" data-act="quit">Ana sayfa</button>`,podView(list));
+ game(L.qz.title,`<button class="pri" data-act="lnext">Sonraki soru</button>`,boardView(list,'Sıralama'));
+}
+
+/* ---------- Firebase ---------- */
+const CFG=window.FIREBASE_CONFIG||{};
+const fbOK=!!(window.firebase&&CFG.apiKey&&CFG.databaseURL&&!/BURAYA/.test(CFG.apiKey));
+let db=null,me=null,skew=0,ready=null;
+const TS=()=>firebase.database.ServerValue.TIMESTAMP;
+const now=()=>Date.now()+skew;
+function fb(){
+ if(!fbOK)return Promise.reject(new Error('config'));
+ if(!ready)ready=(async()=>{
+  firebase.initializeApp(CFG);db=firebase.database();
+  db.ref('.info/serverTimeOffset').on('value',s=>skew=s.val()||0);
+  const c=await firebase.auth().signInAnonymously();me=c.user.uid;
+ })().catch(e=>{ready=null;throw e});
+ return ready;
+}
+function fbErr(e){
+ if(e&&e.message==='config')return toast('Canlı oyun için firebase-config.js dosyasını doldurman gerekiyor (README\'ye bak). Tek cihaz modu çalışıyor.');
+ const c=(e&&e.code)||'';
+ if(/admin-restricted|operation-not-allowed/.test(c))return toast('Firebase\'de "Anonim" girişi açık değil (README adım 3).');
+ if(/PERMISSION_DENIED|permission/i.test(c+(e&&e.message)))return toast('Firebase kuralları izin vermedi. database.rules.json kurallarını yapıştırdın mı?');
+ toast('Bağlantı hatası: '+(c||(e&&e.message)||'bilinmiyor'));
+}
+$('#onlineNote').textContent=fbOK?'Sunucunun ekranındaki QR kodu okut ya da 6 haneli PIN\'i gir.':'Canlı oyun henüz kurulmamış (firebase-config.js). Tek cihaz modu çalışıyor.';
+const joinURL=pin=>location.origin+location.pathname+'?pin='+pin;
+
+/* Host */
+let H=null;
+async function hostStart(qz){
+ try{await fb()}catch(e){return fbErr(e)}
+ let pin,G;
+ try{
+  for(let k=0;k<8;k++){pin=String(Math.floor(100000+Math.random()*900000));if(!(await db.ref('games/'+pin+'/host').get()).exists())break}
+  G=db.ref('games/'+pin);
+  await G.set({host:me,created:TS(),state:{ph:'lobby',i:-1,n:qz.qs.length,title:qz.title}});
+ }catch(e){return fbErr(e)}
+ H={qz,pin,G,ph:'lobby',i:-1,pl:{},sc:{},ans:{},start:0};
+ G.child('players').on('value',s=>{
+  H.pl=s.val()||{};
+  for(const u in H.pl)if(!H.sc[u])H.sc[u]={score:0,last:null};
+  if(H.ph==='lobby')hostLobby();
+  else if(H.ph==='q')hostCount();
+ });
+ hostLobby();
+}
+const plist=()=>Object.keys(H.pl).map(u=>({uid:u,name:String((H.pl[u]||{}).name||'Oyuncu').slice(0,20),score:H.sc[u]?H.sc[u].score:0,last:H.sc[u]?H.sc[u].last:null}));
+const ranked=()=>plist().sort((a,b)=>b.score-a.score);
+function hostLobby(){
+ const ps=plist(),url=joinURL(H.pin);
+ let qr='';try{const g=qrcode(0,'M');g.addData(url);g.make();qr=g.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){}
+ game(H.qz.title,`<button class="ghost" data-act="hquit">Kapat</button>`,`<div class="center">
+  <div class="lobby">${qr?`<div class="qr">${qr}</div>`:''}
+   <div><p class="mut" style="margin:0 0 6px">Telefonla QR kodu okut ya da adrese gidip PIN'i gir</p>
+    <div class="pin"><span>PIN:</span><b>${H.pin}</b></div>
+    <p class="url">${esc(location.host+location.pathname)}</p>
+    <button class="pri" style="font-size:22px;padding:0 40px;min-height:64px" data-act="hbegin"${ps.length?'':' disabled'}>Başlat (${ps.length} oyuncu)</button></div></div>
+  <div class="chips">${ps.map(p=>`<span class="chip">${esc(p.name)}<button data-act="kick" data-u="${esc(p.uid)}" aria-label="${esc(p.name)} adlı oyuncuyu çıkar" title="Çıkar">✕</button></span>`).join('')||'<span class="mut">Oyuncular bekleniyor…</span>'}</div></div>`);
+}
+async function hostQ(){
+ const q=H.qz.qs[H.i];H.ph='q';H.ans={};H.revealing=false;
+ await H.G.child('state').set({ph:'q',i:H.i,n:H.qz.qs.length,title:H.qz.title,q:{t:q.t,o:q.o,s:q.s},start:TS(),dur:q.s*1000});
+ H.start=(await H.G.child('state/start').get()).val()||now();
+ game(H.qz.title,`<span class="mut">PIN ${H.pin}</span><button class="ghost" data-act="hskip">Atla</button>`,qView(q,H.i,H.qz.qs.length,false));
+ const ref=H.G.child('answers/'+H.i);H.ansRef=ref;
+ ref.on('value',s=>{H.ans=s.val()||{};hostCount()});
+ timer(()=>H.start+q.s*1000-skew,q.s*1000,hostReveal);
+}
+function hostCount(){
+ const n=Object.keys(H.ans).filter(u=>H.pl[u]).length,tot=Object.keys(H.pl).length;
+ const c=$('#acnt');if(c)c.textContent=n;
+ if(tot&&n>=tot)hostReveal();
+}
+async function hostReveal(){
+ if(!H||H.ph!=='q'||H.revealing)return;H.revealing=true;if(stopT)stopT();
+ if(H.ansRef)H.ansRef.off();
+ const q=H.qz.qs[H.i],counts=[0,0,0,0],out={};
+ for(const u in H.pl){const a=H.ans[u],s=H.sc[u]||(H.sc[u]={score:0,last:null});
+  const ok=!!a&&a.a===q.c,pts=ok?pointsFor(a.at-H.start,q.s):0;
+  if(a&&a.a>=0&&a.a<4)counts[a.a]++;s.score+=pts;s.last={ok,pts}}
+ ranked().forEach((p,r)=>out[p.uid]={s:p.score,r:r+1,ok:!!(p.last&&p.last.ok),pts:p.last?p.last.pts:0,ans:!!H.ans[p.uid]});
+ H.ph='reveal';
+ const last=H.i===H.qz.qs.length-1;
+ game(H.qz.title,`<button class="pri" data-act="hboard">${last?'Sonuçlar':'Sıralama'}</button>`,revealView(q,counts));
+ try{await H.G.child('scores').set(out);await H.G.child('state').set({ph:'reveal',i:H.i,n:H.qz.qs.length,title:H.qz.title,ct:q.o[q.c]})}catch(e){fbErr(e)}
+}
+function hostBoard(){
+ const last=H.i===H.qz.qs.length-1;
+ H.ph=last?'end':'board';
+ H.G.child('state').update({ph:H.ph}).catch(fbErr);
+ if(last)return game(H.qz.title,`<button class="ghost" data-act="hquit">Oyunu kapat</button>`,podView(ranked()));
+ game(H.qz.title,`<button class="pri" data-act="hnext">Sonraki soru</button>`,boardView(ranked(),'Sıralama'));
+}
+function hostQuit(){
+ if(!H)return;if(stopT)stopT();
+ H.G.child('players').off();if(H.ansRef)H.ansRef.off();
+ H.G.remove().catch(()=>{});H=null;show('s-home');
+}
+
+/* Player */
+let P=null;
+async function joinGame(pin,name){
+ try{await fb()}catch(e){return fbErr(e)}
+ const G=db.ref('games/'+pin);
+ try{
+  if(!(await G.child('host').get()).exists())return toast('Bu PIN ile açık bir oyun yok. PIN\'i kontrol et.');
+  await G.child('players/'+me).set({name});
+ }catch(e){return fbErr(e)}
+ LS('bk.name',name);
+ P={G,pin,name,st:null,sc:null,key:'',ans:{}};
+ game('PIN '+pin,'',`<div class="center"><h2>Bağlanılıyor…</h2></div>`);
+ G.child('state').on('value',s=>{if(!P)return;const d=s.val();if(!d){P.st={ph:'closed'};P.key='';return pRender()}P.st=d;pRender()});
+ G.child('scores/'+me).on('value',s=>{if(!P)return;P.sc=s.val();if(P.st&&P.st.ph!=='q'){P.key='';pRender()}});
+ G.child('players/'+me).on('value',async s=>{if(!P||s.exists()||!P.st)return;let alive=false;try{alive=(await G.child('host').get()).exists()}catch(e){}if(P&&alive){P.st={ph:'kicked'};P.key='';pRender()}});
+ history.replaceState(null,'',location.pathname+'?pin='+pin);
+}
+function pRender(){
+ const d=P.st;if(!d)return;
+ const key=d.ph+':'+d.i;if(key===P.key)return;P.key=key;
+ const title=String(d.title||'Bilbakalım'),quit=`<button class="ghost" data-act="pquit">Ayrıl</button>`,mine=P.sc;
+ if(stopT&&d.ph!=='q')stopT();
+ if(d.ph==='lobby')return game(title,quit,`<div class="center"><h2>Oyundasın!</h2><p class="big" style="font-size:28px">${esc(P.name)}</p><p class="mut">Adın tahtada görünüyor mu? Öğretmen başlatınca sorular gelecek.</p></div>`);
+ if(d.ph==='q'&&d.q){
+  const q=d.q,opts=Array.isArray(q.o)?q.o:Object.values(q.o||{}),dl=()=>(+d.start||now())+(+d.dur||20000)-skew;
+  if(P.ans[d.i]!==undefined||dl()<=Date.now())return pWait(title,P.ans[d.i]===undefined);
+  game(title,`<span class="mut">Soru ${(+d.i)+1}/${+d.n}</span><div class="tm" style="width:48px;height:48px;font-size:22px"><span id="tmv"></span></div>`,
+   `<div class="qtext" style="font-size:20px">${esc(q.t)}</div><div class="pbtns">${opts.map((o,k)=>`<button data-act="pans" data-k="${k}" style="background:${COL[k%4]}">${SH[k%4]}<span>${esc(o)}</span></button>`).join('')}</div>`);
+  timer(dl,+d.dur||20000,()=>{if(P&&P.ans[d.i]===undefined)pWait(title,true)});return;
+ }
+ if(d.ph==='reveal'||d.ph==='board'){
+  const ok=mine&&mine.ok;
+  return game(title,quit,`<div class="center"><div class="res ${ok?'ok':'no'}">${ok?'Doğru! +'+(+mine.pts):mine&&mine.ans?'Yanlış':'Cevap yok'}<small>${ok?'':'Doğru cevap: '+esc(d.ct)}</small></div>
+   ${mine?`<p class="big" style="font-size:26px">${+mine.s} puan · ${+mine.r}. sıradasın</p>`:''}<p class="mut">Sonraki soruyu bekle…</p></div>`);
+ }
+ if(d.ph==='end')return game(title,quit,`<div class="center"><h2>Oyun bitti!</h2>${mine?`<p class="big" style="font-size:64px;color:var(--acc)">${+mine.r}.</p><p class="big" style="font-size:26px">${+mine.s} puan</p>`:''}<p class="mut">Sonuçlar tahtada.</p></div>`);
+ if(d.ph==='kicked')return game(title,quit,`<div class="center"><h2>Oyundan çıkarıldın.</h2><p class="mut">Farklı bir adla tekrar katılabilirsin.</p></div>`);
+ return game(title,quit,`<div class="center"><h2>Oyun kapandı.</h2></div>`);
+}
+function pWait(title,late){game(title,'',`<div class="center"><h2>${late?'Süre doldu!':'Cevabın alındı!'}</h2><p class="mut">Diğerlerini bekliyoruz…</p></div>`)}
+function pQuit(){
+ if(!P)return;if(stopT)stopT();
+ P.G.child('state').off();P.G.child('scores/'+me).off();P.G.child('players/'+me).off();
+ if(P.st&&P.st.ph!=='kicked')P.G.child('players/'+me).remove().catch(()=>{});
+ P=null;history.replaceState(null,'',location.pathname);show('s-home');
+}
+
+/* ---------- Quiz library (sync across computers) ---------- */
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const fmt=c=>c.slice(0,5)+'-'+c.slice(5);
+const normCode=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+let libMode='';
+function renderLib(){
+ const el=$('#libBar');if(!el)return;
+ if(!fbOK){el.innerHTML=`<p class="mut small" style="margin:0">Quizi başka bilgisayara taşımak için: düzenleyicide <b>JSON indir</b>, diğer bilgisayarda <b>İçe aktar</b>. (Firebase kurulunca kütüphane kodu ile otomatik olur.)</p>`;return}
+ if(lib)el.innerHTML=`<div><b>Kütüphane kodun: <span class="code">${fmt(lib)}</span></b><div class="mut small">Bu kodu okuldaki bilgisayarda bir kez gir; quizlerin orada da görünür. Kodu kimseyle paylaşma.</div></div>
+  <div class="row"><button class="ghost" data-act="libcopy">Kodu kopyala</button><button class="ghost" data-act="libout">Bu bilgisayardan çık</button></div>`;
+ else if(libMode==='enter')el.innerHTML=`<form id="libForm" class="row" style="flex:1"><input id="libIn" maxlength="11" placeholder="ABCDE-FGH23" aria-label="Kütüphane kodu" style="max-width:240px;text-transform:uppercase;font-weight:800">
+  <button class="pri" type="submit">Bağlan</button><button class="ghost" type="button" data-act="libcancel">Vazgeç</button></form>`;
+ else el.innerHTML=`<div><b>Quizlerin her bilgisayarda olsun</b><div class="mut small">Kütüphane kodu ile evde hazırladığın quizler okuldaki tahtada da görünür.</div></div>
+  <div class="row"><button class="pri" data-act="libnew">Kod oluştur</button><button class="ghost" data-act="libenter">Kodum var</button></div>`;
+ const f=$('#libForm');if(f){f.addEventListener('submit',e=>{e.preventDefault();const c=normCode($('#libIn').value);if(c.length!==10)return toast('Kod 10 karakter olmalı (örn. ABCDE-FGH23).');linkLib(c,false)});setTimeout(()=>$('#libIn').focus(),30)}
+}
+function listenLib(){
+ if(libRef)libRef.off();
+ libRef=db.ref('libs/'+lib+'/quizzes');
+ libRef.on('value',s=>{const v=s.val()||{};cloud={};for(const k in v)cloud[k]=normQ(Object.assign({id:k},v[k]));LS('bk.cloud',cloud);if(!$('#s-home').hidden)renderHome()},fbErr);
+}
+async function linkLib(code,isNew){
+ try{await fb()}catch(e){return fbErr(e)}
+ try{
+  const ref=db.ref('libs/'+code+'/quizzes');
+  const existing=(await ref.get()).val();
+  const up={};local.forEach(q=>{if(!existing||!existing[q.id])up[q.id]=q});
+  if(Object.keys(up).length)await ref.update(up);
+  if(!isNew&&!existing&&!Object.keys(up).length)toast('Bu kodda henüz quiz yok. Kodu doğru yazdığından emin ol.');
+  else toast(isNew?'Kütüphane oluşturuldu. Kodu not et!':'Kütüphaneye bağlandın.');
+ }catch(e){return fbErr(e)}
+ lib=code;LS('bk.lib',code);libMode='';cloud={};local.forEach(q=>cloud[q.id]=q);listenLib();renderHome();
+}
+function unlinkLib(){if(libRef)libRef.off();libRef=null;lib='';cloud=null;LS('bk.lib','');LS('bk.cloud',null);renderHome();toast('Bu bilgisayar kütüphaneden çıktı. Quizlerin kütüphanede duruyor.')}
+if(lib&&fbOK)fb().then(listenLib).catch(fbErr);
+renderHome();
+
+/* Join form + QR link */
+const urlPin=(new URLSearchParams(location.search).get('pin')||'').replace(/\D/g,'').slice(0,6);
+if(urlPin){$('#jPin').value=urlPin;$('#jName').value=LS('bk.name')||'';setTimeout(()=>$('#jName').focus(),50)}
+$('#joinForm').addEventListener('submit',e=>{
+ e.preventDefault();const pin=$('#jPin').value.replace(/\D/g,''),name=$('#jName').value.trim().slice(0,20);
+ if(pin.length!==6)return toast('PIN 6 haneli olmalı.');if(!name)return toast('Bir takma ad yaz.');
+ joinGame(pin,name);
+});
+
+/* ---------- Clicks ---------- */
+document.addEventListener('input',e=>{if(e.target.dataset.ln!==undefined&&L)L.names[+e.target.dataset.ln]=e.target.value});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+ switch(a){
+  case 'home':show('s-home');break;
+  case 'new':openEditor(null);break;
+  case 'edit':openEditor(byId(id));break;
+  case 'import':$('#impFile').click();break;
+  case 'export':exportEd();break;
+  case 'rm':{if(byId(id)&&byId(id).repo){toast('Bu quiz GitHub\'daki quizzes.js dosyasından geliyor, oradan silinebilir.');break}if(b.dataset.sure){dropQuiz(id);renderHome();toast('Silindi.')}else{b.dataset.sure=1;b.textContent='Emin misin?';b.classList.add('del');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Sil';b.classList.remove('del')}},3000)}break}
+  case 'addq':E.qs.push(blankQ());renderEd();document.querySelector('.edq:last-child textarea')?.focus();break;
+  case 'delq':if(E.qs.length>1){E.qs.splice(+b.dataset.i,1);renderEd()}else toast('En az bir soru kalmalı.');break;
+  case 'saveq':saveEd();break;
+  case 'local':localSetup(byId(id));break;
+  case 'ladd':L.names.push('Oyuncu '+(L.names.length+1));drawSetup();break;
+  case 'lrm':L.names.splice(+b.dataset.i,1);drawSetup();break;
+  case 'lstart':lStart();break;
+  case 'lgo':localQ();break;
+  case 'pick':localAnswer(+b.dataset.k);break;
+  case 'lboard':localBoard();break;
+  case 'lnext':L.i++;localRound();break;
+  case 'quit':if(stopT)stopT();show('s-home');break;
+  case 'host':hostStart(byId(id));break;
+  case 'kick':if(H)H.G.child('players/'+b.dataset.u).remove().catch(fbErr);break;
+  case 'hbegin':H.i=0;hostQ().catch(fbErr);break;
+  case 'hskip':hostReveal();break;
+  case 'hboard':hostBoard();break;
+  case 'hnext':H.i++;hostQ().catch(fbErr);break;
+  case 'hquit':hostQuit();break;
+  case 'pans':{const d=P&&P.st;if(!d||d.ph!=='q'||P.ans[d.i]!==undefined)break;const k=+b.dataset.k;P.ans[d.i]=k;
+   P.G.child('answers/'+d.i+'/'+me).set({a:k,at:TS()}).catch(fbErr);if(stopT)stopT();pWait(String(d.title||''));break}
+  case 'pquit':pQuit();break;
+  case 'libnew':{let c='';const r=crypto.getRandomValues(new Uint32Array(10));for(const x of r)c+=ALPH[x%ALPH.length];linkLib(c,true);break}
+  case 'libenter':libMode='enter';renderLib();break;
+  case 'libcancel':libMode='';renderLib();break;
+  case 'libcopy':navigator.clipboard.writeText(fmt(lib)).then(()=>toast('Kod kopyalandı.'),()=>toast('Kod: '+fmt(lib)));break;
+  case 'libout':unlinkLib();break;
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(!L||$('#s-game').hidden)return;const k='1234'.indexOf(e.key);
+ if(k>=0&&document.querySelector(`[data-act="pick"][data-k="${k}"]`))localAnswer(k);
+});
+}
+</script>
+</body>
+</html>
